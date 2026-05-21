@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>系統管理 - 北投國小</title>
+    <link href="/static/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+    <!-- Login Modal -->
+    <div class="modal fade" id="loginModal" data-bs-backdrop="static" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">管理員登入</h5>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">管理員密碼</label>
+                        <input type="password" class="form-control" id="passwordInput" onkeypress="if(event.key==='Enter') login()">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <a href="/" class="btn btn-secondary">返回首頁</a>
+                    <button type="button" class="btn btn-primary" onclick="login()">登入</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Content -->
+    <div id="adminContent" style="display: none;">
+        <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+            <div class="container">
+                <a class="navbar-brand" href="/admin">⚙️ 系統管理後台</a>
+                <div class="collapse navbar-collapse" id="adminNavbar">
+                    <ul class="navbar-nav me-auto">
+                        <li class="nav-item">
+                            <a class="nav-link active" id="nav-announcements" href="#" onclick="switchTab('announcements')">公告管理</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" id="nav-exhibitions" href="#" onclick="switchTab('exhibitions')">主題書展管理</a>
+                        </li>
+                    </ul>
+                    <div class="navbar-nav ms-auto">
+                        <a class="nav-link text-white-50" href="/">回查詢首頁</a>
+                        <a class="nav-link text-white-50" href="/settings">系統設定</a>
+                        <a class="nav-link text-danger" href="#" onclick="logout()">登出</a>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <div class="container">
+            <!-- Announcements Tab -->
+            <div id="tab-announcements">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2>最新公告管理</h2>
+                    <div>
+                        <button class="btn btn-outline-secondary me-2" onclick="loadAnnouncements()">🔄 重新整理</button>
+                        <button class="btn btn-success" onclick="openAddModal()">
+                            ➕ 發布新公告
+                        </button>
+                    </div>
+                </div>
+
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th style="width: 80px;">排序</th>
+                                    <th>建立時間</th>
+                                    <th>標題</th>
+                                    <th>發布/下架時間</th>
+                                    <th>附件</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="announcementsTable">
+                                <tr><td colspan="6" class="text-center">載入中...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Exhibitions Tab -->
+            <div id="tab-exhibitions" style="display: none;">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2>主題書展管理</h2>
+                </div>
+
+                <div class="row">
+                    <!-- Scanner Section -->
+                    <div class="col-md-4">
+                        <div class="card shadow-sm mb-4 border-primary">
+                            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                                <span class="fw-bold">快速加入書籍</span>
+                                <div class="form-check form-switch mb-0">
+                                    <input class="form-check-input" type="checkbox" id="bulk_mode">
+                                    <label class="form-check-label text-white small" for="bulk_mode">批次模式</label>
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                <div class="mb-3">
+                                    <label class="form-label">書展名稱</label>
+                                    <input type="text" class="form-control" id="ex_cat_name" value="主題書展">
+                                </div>
+                                <div class="row">
+                                    <div class="col-6 mb-3">
+                                        <label class="form-label small">開始上架時間</label>
+                                        <input type="datetime-local" class="form-control form-control-sm" id="ex_start_time">
+                                    </div>
+                                    <div class="col-6 mb-3">
+                                        <label class="form-label small">預定下架時間</label>
+                                        <input type="datetime-local" class="form-control form-control-sm" id="ex_end_time">
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label text-danger fw-bold">請刷入條碼/登錄號/BRN</label>
+                                    <input type="text" class="form-control form-control-lg border-primary" id="barcode_input" 
+                                           placeholder="請刷碼..." onkeypress="if(event.key==='Enter') handleAddAction()">
+                                </div>
+                                
+                                <div id="bulk_list_section" style="display: none;">
+                                    <label class="form-label fw-bold">待處理清單 (<span id="bulk_count">0</span>)</label>
+                                    <div id="bulk_items" class="border rounded p-2 mb-3 bg-light small" style="max-height: 120px; overflow-y: auto;"></div>
+                                    <button class="btn btn-warning w-100 fw-bold mb-2" onclick="submitBulkAdd()">一鍵批次加入書展</button>
+                                </div>
+                                <button id="single_add_btn" class="btn btn-primary w-100" onclick="handleAddAction()">立即加入</button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Exhibition List Section -->
+                    <div class="col-md-8">
+                        <div class="card shadow-sm">
+                            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                                <div class="d-flex align-items-center">
+                                    <span class="fw-bold me-3">清單管理</span>
+                                    <select class="form-select form-select-sm w-auto" id="theme_filter" onchange="renderExhibitions()">
+                                        <option value="all">所有主題</option>
+                                    </select>
+                                </div>
+                                <button class="btn btn-sm btn-danger d-none" id="bulk_del_btn" onclick="deleteSelectedExhibitions()">
+                                    刪除選中項目 (<span id="sel_count">0</span>)
+                                </button>
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive" style="max-height: 500px;">
+                                    <table class="table table-sm table-hover mb-0">
+                                        <thead class="table-light sticky-top">
+                                            <tr>
+                                                <th class="px-3"><input type="checkbox" onclick="toggleSelectAll(this)"></th>
+                                                <th>主題</th>
+                                                <th>BRN</th>
+                                                <th>書名</th>
+                                                <th>排程</th>
+                                                <th>操作</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="exhibitionsTable">
+                                            <tr><td colspan="6" class="text-center py-4">載入中...</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Announcement Modal -->
+    <div class="modal fade" id="addModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalTitle">發布新公告</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="addForm">
+                        <input type="hidden" name="row_id" id="row_id">
+                        <div class="mb-3 d-flex align-items-center">
+                            <input type="checkbox" class="form-check-input me-2" name="is_pinned" id="is_pinned">
+                            <label class="form-check-label fw-bold text-danger" for="is_pinned">📌 將此公告置頂</label>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">標題 *</label>
+                            <input type="text" class="form-control" name="title" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">內容 *</label>
+                            <textarea class="form-control" name="content" rows="4" required></textarea>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label small">發布時間</label>
+                                <input type="datetime-local" class="form-control" name="start_time">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label small">下架時間</label>
+                                <input type="datetime-local" class="form-control" name="end_time">
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small">附件網址 (選填)</label>
+                            <input type="url" class="form-control" name="attachment_url" placeholder="https://...">
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="submitAnnouncementBtn" onclick="submitAnnouncement()">發布</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/jquery.min.js"></script>
+    <script src="/static/bootstrap.bundle.min.js"></script>
+    <script src="/static/kiosk_manager.js"></script>
+    
+    <script>
+        window.kioskEnabled = {{ 'true' if kiosk_mode else 'false' }};
+        const loginModal = new bootstrap.Modal(document.getElementById('loginModal'));
+        let currentTab = 'announcements';
+        let bulkList = [];
+        let allExhibitions = [];
+
+        $(document).ready(function() {
+            $.ajaxSetup({ cache: false });
+            loadAnnouncements();
+            loadExhibitions();
+
+            $('#bulk_mode').change(function() {
+                if(this.checked) {
+                    $('#bulk_list_section').show(); $('#single_add_btn').hide();
+                } else {
+                    $('#bulk_list_section').hide(); $('#single_add_btn').show();
+                }
+            });
+        });
+
+        function switchTab(tab) {
+            currentTab = tab;
+            $('.nav-link').removeClass('active');
+            $(`#nav-${tab}`).addClass('active');
+            if(tab === 'announcements') {
+                $('#tab-announcements').show(); $('#tab-exhibitions').hide();
+            } else {
+                $('#tab-announcements').hide(); $('#tab-exhibitions').show();
+                setTimeout(() => $('#barcode_input').focus(), 300);
+            }
+        }
+
+        function handleAddAction() {
+            const brn = $('#barcode_input').val().trim();
+            if(!brn) return;
+            if($('#bulk_mode').is(':checked')) {
+                if(!bulkList.includes(brn)) { bulkList.push(brn); renderBulkList(); }
+                $('#barcode_input').val('').focus();
+            } else { addExhibitionBook(brn); }
+        }
+
+        function renderBulkList() {
+            const container = $('#bulk_items').empty();
+            bulkList.forEach((id, idx) => { container.append(`<div>#${idx+1}: ${id}</div>`); });
+            $('#bulk_count').text(bulkList.length);
+        }
+
+        function submitBulkAdd() {
+            if(bulkList.length === 0) return;
+            const name = $('#ex_cat_name').val();
+            const start = $('#ex_start_time').val().replace('T', ' ');
+            const end = $('#ex_end_time').val().replace('T', ' ');
+            const btn = $('.btn-warning');
+            btn.prop('disabled', true).text(`處理中 (0/${bulkList.length})...`);
+            processBulkOneByOne(0, name, start, end, btn);
+        }
+
+        function processBulkOneByOne(idx, name, start, end, btn) {
+            if(idx >= bulkList.length) {
+                btn.prop('disabled', false).text('一鍵批次加入書展');
+                bulkList = []; renderBulkList(); loadExhibitions(); alert('完成！'); return;
+            }
+            btn.text(`處理中 (${idx+1}/${bulkList.length})...`);
+            $.post('/api/admin/exhibitions/add', { exhibition_name: name, brn: bulkList[idx], start_time: start, end_time: end }, () => {
+                processBulkOneByOne(idx + 1, name, start, end, btn);
+            }).fail(() => processBulkOneByOne(idx + 1, name, start, end, btn));
+        }
+
+        function addExhibitionBook(brn) {
+            const name = $('#ex_cat_name').val();
+            const start = $('#ex_start_time').val().replace('T', ' ');
+            const end = $('#ex_end_time').val().replace('T', ' ');
+            const input = $('#barcode_input');
+            input.prop('disabled', true).val('查詢中...');
+            $.post('/api/admin/exhibitions/add', { exhibition_name: name, brn: brn, start_time: start, end_time: end }, (res) => {
+                input.prop('disabled', false).val('').focus();
+                if(res.status === 'success') loadExhibitions();
+                else alert('失敗: ' + res.message);
+            });
+        }
+
+        function loadExhibitions() {
+            $.get('/api/admin/exhibitions', function(res) {
+                if(res.status === 'success') {
+                    allExhibitions = res.data;
+                    updateThemeFilter();
+                    renderExhibitions();
+                }
+            });
+        }
+
+        function updateThemeFilter() {
+            const themes = [...new Set(allExhibitions.map(item => item['書展名稱']))];
+            const filter = $('#theme_filter');
+            const currentVal = filter.val();
+            filter.empty().append('<option value="all">所有主題</option>');
+            themes.forEach(t => filter.append(`<option value="${t}">${t}</option>`));
+            filter.val(currentVal || 'all');
+        }
+
+        function renderExhibitions() {
+            const filterTheme = $('#theme_filter').val();
+            const tbody = $('#exhibitionsTable').empty();
+            const filtered = filterTheme === 'all' ? allExhibitions : allExhibitions.filter(i => i['書展名稱'] === filterTheme);
+            
+            if(filtered.length === 0) { tbody.append('<tr><td colspan="6" class="text-center py-4">暫無資料</td></tr>'); return; }
+            
+            filtered.forEach(item => {
+                const schedule = `<small class="text-muted">${item['開始時間'] || '即時'}<br>${item['結束時間'] || '永久'}</small>`;
+                tbody.append(`
+                    <tr data-id="${item['ID']}">
+                        <td class="px-3"><input type="checkbox" class="row-sel" value="${item['ID']}" onchange="updateSelCount()"></td>
+                        <td><span class="badge bg-info text-dark">${item['書展名稱']}</span></td>
+                        <td><code>${item['系統編號(BRN)']}</code></td>
+                        <td class="fw-bold">${item['書名']}</td>
+                        <td>${schedule}</td>
+                        <td><button class="btn btn-sm btn-outline-danger" onclick="deleteExhibition('${item['ID']}')">刪除</button></td>
+                    </tr>
+                `);
+            });
+            updateSelCount();
+        }
+
+        function toggleSelectAll(master) { $('.row-sel:visible').prop('checked', master.checked); updateSelCount(); }
+        
+        function updateSelCount() {
+            const count = $('.row-sel:checked').length;
+            $('#sel_count').text(count);
+            if(count > 0) $('#bulk_del_btn').removeClass('d-none');
+            else $('#bulk_del_btn').addClass('d-none');
+        }
+
+        function deleteSelectedExhibitions() {
+            const ids = $('.row-sel:checked').map(function() { return this.value; }).get();
+            if(!confirm(`確定要刪除選中的 ${ids.length} 個項目嗎？`)) return;
+            
+            // 樂觀 UI：立刻移除選中的列
+            ids.forEach(id => {
+                $(`tr[data-id="${id}"]`).fadeOut(300, function() { $(this).remove(); updateSelCount(); });
+            });
+            $('#bulk_del_btn').addClass('d-none');
+
+            $.ajax({
+                url: '/api/admin/exhibitions/batch_delete',
+                type: 'POST',
+                data: JSON.stringify(ids),
+                contentType: 'application/json'
+            });
+        }
+
+        function deleteExhibition(id) { 
+            if(!confirm('確定移除？')) return;
+            // 樂觀 UI：立刻隱藏該列
+            $(`tr[data-id="${id}"]`).fadeOut(300, function() { $(this).remove(); updateSelCount(); });
+            // 背景執行刪除
+            $.ajax({ url: `/api/admin/exhibitions/${id}`, type: 'DELETE' });
+        }
+        
+        function loadAnnouncements() {
+            $.get('/api/admin/announcements', function(res) {
+                if(res.status === 'success') { $('#adminContent').show(); loginModal.hide(); renderAnnouncements(res.data); }
+                else loginModal.show();
+            }).fail(() => loginModal.show());
+        }
+
+        function renderAnnouncements(data) {
+            const tbody = $('#announcementsTable').empty();
+            if(data.length === 0) { tbody.append('<tr><td colspan="6" class="text-center">目前尚無公告</td></tr>'); return; }
+            data.forEach((item, index) => {
+                const pin = (item['置頂'] === 'TRUE') ? '<span class="badge bg-danger me-2">📌 置頂</span>' : '';
+                
+                let upBtn = '', downBtn = '';
+                if (item['置頂'] !== 'TRUE') {
+                    // 找出前一個是否是置頂 (如果是，代表這是第一個非置頂項目)
+                    const prevIsPinned = index > 0 && data[index-1]['置頂'] === 'TRUE';
+                    const isFirstMovable = index === 0 || prevIsPinned;
+                    const isLast = index === data.length - 1;
+                    
+                    const upStyle = isFirstMovable ? 'visibility: hidden;' : '';
+                    upBtn = `<button class="btn btn-sm btn-light py-0 px-1" title="上移" onclick="moveAnnouncement(${index}, -1)" style="${upStyle}">🔼</button>`;
+                    
+                    const downStyle = isLast ? 'visibility: hidden;' : '';
+                    downBtn = `<button class="btn btn-sm btn-light py-0 px-1 ms-1" title="下移" onclick="moveAnnouncement(${index}, 1)" style="${downStyle}">🔽</button>`;
+                }
+
+                
+                tbody.append(`
+                    <tr data-id="${item['ID']}">
+                        <td class="text-nowrap">${upBtn}${downBtn}</td>
+                        <td>${item['建立時間']}</td>
+                        <td>${pin}<strong>${item['標題']}</strong></td>
+                        <td><small>${item['發布時間'] || ''}<br>${item['下架時間'] || ''}</small></td>
+                        <td>${item['附件網址'] ? '有' : '無'}</td>
+                        <td class="text-nowrap">
+                            <button class="btn btn-sm btn-outline-primary" onclick='openEditModal(${JSON.stringify(item)})'>編輯</button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="deleteAnnouncement('${item['ID']}')">刪除</button>
+                        </td>
+                    </tr>
+                `);
+            });
+            // 儲存一份原始資料以便排序
+            window.currentAnnouncements = data;
+        }
+
+        function moveAnnouncement(index, direction) {
+            const newIndex = index + direction;
+            if(newIndex < 0 || newIndex >= window.currentAnnouncements.length) return;
+            
+            // 樂觀 UI：先改變資料順序與畫面
+            const arr = window.currentAnnouncements;
+            [arr[index], arr[newIndex]] = [arr[newIndex], arr[index]];
+            renderAnnouncements(arr);
+            
+            // 收集新順序的 ID
+            const newOrderIds = arr.map(i => i['ID']);
+            
+            // 背景同步排序
+            $.ajax({
+                url: '/api/admin/announcements/reorder',
+                type: 'POST',
+                data: JSON.stringify({ "ids": newOrderIds }),
+                contentType: 'application/json',
+                error: () => {
+                    alert('排序同步失敗，即將重新載入');
+                    loadAnnouncements();
+                }
+            });
+        }
+
+        function login() { $.post('/api/login', { password: $('#passwordInput').val() }, (res) => { if(res.status === 'success') { loginModal.hide(); $('#adminContent').show(); loadAnnouncements(); loadExhibitions(); } else alert(res.message); }); }
+        function logout() { $.post('/api/logout', () => window.location.href = '/'); }
+        function openAddModal() { $('#modalTitle').text('發布新公告'); $('#row_id').val(''); $('#addForm')[0].reset(); bootstrap.Modal.getOrCreateInstance(document.getElementById('addModal')).show(); }
+        function openEditModal(item) {
+            $('#modalTitle').text('編輯公告'); $('#row_id').val(item['ID']);
+            $('input[name="title"]').val(item['標題']); $('textarea[name="content"]').val(item['內容']); $('input[name="attachment_url"]').val(item['附件網址'] || ''); $('input[name="is_pinned"]').prop('checked', item['置頂'] === 'TRUE');
+            if(item['發布時間']) $('input[name="start_time"]').val(item['發布時間'].replace(' ', 'T'));
+            if(item['下架時間']) $('input[name="end_time"]').val(item['下架時間'].replace(' ', 'T'));
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('addModal')).show();
+        }
+        
+        function submitAnnouncement() {
+            const form = document.getElementById('addForm'); if(!form.reportValidity()) return;
+            const btn = $('#submitAnnouncementBtn');
+            btn.prop('disabled', true).text('處理中...');
+            
+            const formData = new FormData(form);
+            const rowId = $('#row_id').val();
+            let st = formData.get('start_time'); if(st) formData.set('start_time', st.replace('T', ' '));
+            let et = formData.get('end_time'); if(et) formData.set('end_time', et.replace('T', ' '));
+            formData.set('is_pinned', $('#is_pinned').is(':checked'));
+            
+            // 樂觀 UI：先關閉視窗，並在表格頂部顯示載入中
+            $('#addModal .btn-secondary').click(); 
+            $('#announcementsTable').prepend('<tr id="optimistic-loading"><td colspan="6" class="text-center text-primary bg-light"><strong>資料儲存中，請稍候...</strong></td></tr>');
+            
+            $.ajax({ 
+                url: rowId ? `/api/admin/announcements/${rowId}` : '/api/admin/announcements', 
+                type: 'POST', 
+                data: formData, 
+                processData: false, 
+                contentType: false, 
+                success: (res) => { 
+                    btn.prop('disabled', false).text('發布');
+                    $('#optimistic-loading').remove();
+                    if(res.status === 'success') {
+                        loadAnnouncements(); // 處理成功後才重新渲染清單
+                    } else {
+                        alert('發布失敗: ' + (res.message || '未知錯誤'));
+                    }
+                },
+                error: (xhr) => {
+                    btn.prop('disabled', false).text('發布');
+                    $('#optimistic-loading').remove();
+                    alert('系統錯誤: ' + xhr.status + ' ' + xhr.statusText);
+                }
+            });
+        }
+        
+        function deleteAnnouncement(id) { 
+            if(!confirm('確定刪除？')) return; 
+            
+            // 樂觀 UI：立刻讓列消失，並從快取中移除
+            $(`tr[data-id="${id}"]`).fadeOut(300, function() { $(this).remove(); });
+            if (window.currentAnnouncements) {
+                window.currentAnnouncements = window.currentAnnouncements.filter(item => String(item['ID']) !== String(id));
+            }
+            
+            // 背景刪除
+            $.ajax({ 
+                url: `/api/admin/announcements/${id}`, 
+                type: 'DELETE', 
+                success: (res) => {
+                    if (res.status !== 'success') {
+                        alert('刪除失敗');
+                        loadAnnouncements();
+                    }
+                },
+                error: () => {
+                    alert('刪除失敗');
+                    loadAnnouncements();
+                } 
+            }); 
+        }
+    </script>
+    <script src="/static/heartbeat.js"></script>
+</body>
+</html>

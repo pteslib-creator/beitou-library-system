@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.env
+credentials.json
+error_log.txt
+*.exe
+*.zip
+dist/
+build/
+*.spec
+.vscode/

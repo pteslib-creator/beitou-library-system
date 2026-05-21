@@ -1,0 +1,300 @@
+# 專案目標
+
+建立一個自訂圖書館搜尋網頁，取代原 WebPAC 搜尋介面。
+
+使用者輸入關鍵字後：
+
+1. 呼叫 WebPAC 搜尋 API
+2. 取得書目清單
+3. 再逐筆取得館藏資料
+4. 直接顯示完整館藏狀態
+
+避免原系統：
+
+```text id="2bx7wb"
+搜尋
+→ 點書目
+→ 才看到館藏
+```
+
+改為：
+
+| 書名     | 館藏地  | 索書號         | 狀態  |
+| ------ | ---- | ----------- | --- |
+| 屁屁偵探01 | 中文書區 | 861.59/3707 | 在館中 |
+
+---
+
+# WebPAC 基本資訊
+
+## WebPAC 首頁
+
+[臺北市校園單一身分驗證服務圖書館系統](https://eschool.tp.edu.tw/library/library.action?utm_source=chatgpt.com)
+
+---
+
+# 系統特性
+
+| 項目            | 結果       |
+| ------------- | -------- |
+| 搜尋方式          | POST     |
+| 資料來源          | JSON API |
+| HTML爬蟲        | 不需要      |
+| Selenium      | 不需要      |
+| BeautifulSoup | 不需要      |
+| Session       | 有        |
+| 動態載入          | AJAX     |
+
+---
+
+# API 結構
+
+## 1. 搜尋 API
+
+### Request URL
+
+```text id="i1k9th"
+https://eschool.tp.edu.tw/library/findinfo.action
+```
+
+---
+
+## Method
+
+```text id="gw0p7l"
+POST
+```
+
+---
+
+## Form Data
+
+| 參數          | 值          |
+| ----------- | ---------- |
+| type        | all        |
+| keys        | all        |
+| orders      | brn        |
+| keyWord     | 搜尋關鍵字      |
+| toschs      | tosoff     |
+| moduleNo    | result     |
+| schNo       | 423601     |
+| session_key | 動態 session |
+| formt       | 動態值        |
+
+---
+
+## 已知固定值
+
+| 參數           | 說明     |
+| ------------ | ------ |
+| schNo=423601 | 學校固定編號 |
+
+---
+
+## 搜尋 API Response 結構
+
+主要資料：
+
+```json id="jlwm0f"
+dataRows
+```
+
+---
+
+## dataRows 欄位
+
+| 欄位     | 用途   |
+| ------ | ---- |
+| id     | 書目ID |
+| brn    | 書目編號 |
+| title  | 書名   |
+| title2 | 書名   |
+| auth   | 作者   |
+| pub    | 出版社  |
+| pbdt   | 出版年  |
+| sortn  | 分類號  |
+| schNo  | 學校編號 |
+
+---
+
+# 範例資料
+
+```json id="whm2f6"
+{
+  "id": 51902,
+  "brn": "00601227",
+  "title": "屁屁偵探：噗噗！尋找夢幻的彩虹鑽石",
+  "auth": "Troll文.圖",
+  "pub": "遠流",
+  "sortn": "861.59",
+  "pbdt": "2015",
+  "schNo": "423601"
+}
+```
+
+---
+
+# 2. 館藏 API
+
+## Request URL
+
+```text id="43l33u"
+https://eschool.tp.edu.tw/library/findItem.action
+```
+
+---
+
+## Method
+
+```text id="xyn8dv"
+POST
+```
+
+---
+
+## Form Data
+
+| 參數          | 值          |
+| ----------- | ---------- |
+| schNo       | 423601     |
+| bookId      | 書目ID       |
+| session_key | 動態 session |
+
+---
+
+# 館藏 API Response 結構
+
+主要館藏資料：
+
+```json id="15vlk2"
+dataRows
+```
+
+---
+
+# dataRows 欄位
+
+| 欄位         | 用途   |
+| ---------- | ---- |
+| itemUnit   | 館藏地  |
+| callNumber | 索書號  |
+| itemNo     | 條碼   |
+| volumeNo   | 冊次   |
+| status     | 館藏狀態 |
+| limit      | 館藏類型 |
+
+---
+
+# 館藏資料範例
+
+```json id="p1dlvn"
+{
+  "itemUnit": "(本館)-中文書區",
+  "itemNo": "LPC901504",
+  "callNumber": "861.59/3707",
+  "volumeNo": "c.4",
+  "status": "在館中"
+}
+```
+
+---
+
+# 已知館藏狀態
+
+| 狀態  |
+| --- |
+| 在館中 |
+| 遺失  |
+
+---
+
+# 完整資料流程
+
+```text id="7b4rqt"
+使用者搜尋
+↓
+findinfo.action
+↓
+取得書目清單
+↓
+逐筆呼叫 findItem.action
+↓
+取得館藏資料
+↓
+整合顯示
+```
+
+---
+
+# 建議技術架構
+
+## 前端
+
+| 技術         | 用途   |
+| ---------- | ---- |
+| HTML       | 基本頁面 |
+| Bootstrap  | UI   |
+| DataTables | 表格功能 |
+| Vue.js（可選） | 動態介面 |
+
+---
+
+## 後端
+
+| 技術       | 用途            |
+| -------- | ------------- |
+| Python   | 主程式           |
+| FastAPI  | API服務         |
+| requests | 呼叫 WebPAC API |
+
+---
+
+# 不需要的技術
+
+| 技術            | 原因          |
+| ------------- | ----------- |
+| Selenium      | 已有 JSON API |
+| Playwright    | 不需要模擬瀏覽器    |
+| BeautifulSoup | 不需要解析 HTML  |
+
+---
+
+# 第一版 MVP 功能
+
+## 必要功能
+
+| 功能      |
+| ------- |
+| 關鍵字搜尋   |
+| 顯示書目    |
+| 顯示館藏    |
+| 顯示館藏狀態  |
+| 篩選「在館中」 |
+
+---
+
+# 建議後續功能
+
+| 功能       |
+| -------- |
+| 同書合併     |
+| 館藏統計     |
+| 在架優先排序   |
+| 館別篩選     |
+| 手機版      |
+| 匯出 Excel |
+| 書封顯示     |
+| 系列排序     |
+
+---
+
+# 已確認事項
+
+| 項目        | 狀態  |
+| --------- | --- |
+| 搜尋 API    | 已破解 |
+| 館藏 API    | 已破解 |
+| JSON資料    | 已取得 |
+| Session存在 | 已確認 |
+| HTML解析需求  | 無   |
+| 系統可行性     | 高   |

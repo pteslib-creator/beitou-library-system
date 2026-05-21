@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+requests
+gspread
+google-api-python-client
+google-auth
+google-auth-httplib2
+google-auth-oauthlib
+jinja2
+python-multipart
+keyboard

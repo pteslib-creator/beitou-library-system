@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>系統設定 - 北投國小</title>
+    <link href="/static/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+        <div class="container">
+            <a class="navbar-brand" href="/settings">⚙️ 系統設定</a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="/admin">回公告管理</a>
+                <a class="nav-link" href="/">回查詢首頁</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container" id="settingsContainer" style="display: none;">
+        <div class="row justify-content-center">
+            <div class="col-md-8">
+                <div class="card shadow-sm border-0 mb-5">
+                    <div class="card-header bg-white pt-3 pb-2 border-0">
+                        <h5 class="fw-bold text-primary">雲端資料來源與系統設定</h5>
+                        <p class="text-muted small mb-0">如有交接需求，可在此更換試算表與雲端硬碟綁定</p>
+                    </div>
+                    <div class="card-body p-4">
+                        <form id="settingsForm">
+                            <div class="mb-4">
+                                <label class="form-label fw-bold">Google 試算表 ID</label>
+                                <input type="text" class="form-control" name="spreadsheet_id" id="spreadsheet_id">
+                                <small class="text-muted">用於儲存公告資料。請確保該試算表已分享給程式服務帳戶。</small>
+                            </div>
+                            
+                            <div class="mb-4">
+                                <label class="form-label fw-bold">Google Drive 資料夾 ID</label>
+                                <input type="text" class="form-control" name="drive_folder_id" id="drive_folder_id">
+                                <small class="text-muted">用於存放公告附件。請確保該資料夾已分享給程式服務帳戶。</small>
+                            </div>
+
+                            <div class="mb-4">
+                                <label class="form-label fw-bold">圖書館系統學校代碼</label>
+                                <input type="text" class="form-control" name="school_no" id="school_no">
+                                <small class="text-muted">例如：423601</small>
+                            </div>
+
+                            <div class="mb-4">
+                                <label class="form-label fw-bold">使用說明文件網址 (選填)</label>
+                                <input type="text" class="form-control" name="manual_url" id="manual_url" placeholder="https://...">
+                                <small class="text-muted">使用者點擊首頁「使用說明」時會打開此網址。</small>
+                            </div>
+
+                            <div class="mb-4">
+                                <label class="form-label fw-bold">系統啟動模式</label>
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" name="kiosk_mode" id="kiosk_mode">
+                                    <label class="form-check-label" for="kiosk_mode">
+                                        啟用全螢幕鎖定 (Kiosk Mode)
+                                    </label>
+                                </div>
+                                <div class="alert alert-warning mt-2 small">
+                                    <strong>提示：</strong> 開啟後將鎖定為全螢幕，需按下方設定的 <strong>自定義組合鍵</strong> 才可關閉程式。<br>
+                                    更改此模式後，請先關閉程式再重新開啟以套用設定。
+                                </div>
+                            </div>
+
+                            <div class="mb-4">
+                                <label class="form-label fw-bold">自定義關閉程式熱鍵</label>
+                                <input type="text" class="form-control" name="close_hotkey" id="close_hotkey" placeholder="例如: ctrl+alt+shift+k">
+                                <small class="text-muted">請使用英文小寫，以「+」號連結。預設值為 <code>ctrl+alt+shift+k</code></small>
+                            </div>
+
+                            <hr class="my-4">
+
+                            <div class="mb-4">
+                                <label class="form-label fw-bold text-danger">重設管理員密碼 (選填)</label>
+                                <input type="password" class="form-control" name="new_password" placeholder="若不修改請留空">
+                            </div>
+                        </form>
+                    </div>
+                    <div class="card-footer bg-light p-3 d-flex justify-content-between border-0">
+                        <button type="button" class="btn btn-outline-danger" onclick="resetToDefaults()">還原預設值</button>
+                        <button type="button" class="btn btn-primary px-5 fw-bold" onclick="saveSettings()">儲存設定</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="/static/jquery.min.js"></script>
+    <script>
+        $(document).ready(function() {
+            $.get('/api/settings', function(res) {
+                if(res.status === 'success') {
+                    $('#settingsContainer').show();
+                    $('#spreadsheet_id').val(res.data.spreadsheet_id);
+                    $('#drive_folder_id').val(res.data.drive_folder_id);
+                    $('#manual_url').val(res.data.manual_url);
+                    $('#school_no').val(res.data.school_no);
+                    $('#kiosk_mode').prop('checked', res.data.kiosk_mode);
+                    $('#close_hotkey').val(res.data.close_hotkey);
+                } else {
+                    window.location.href = '/admin';
+                }
+            }).fail(function() {
+                window.location.href = '/admin';
+            });
+        });
+
+        function saveSettings() {
+            const form = document.getElementById('settingsForm');
+            const formData = new FormData(form);
+            formData.set('kiosk_mode', document.getElementById('kiosk_mode').checked);
+
+            const btn = $(event.target);
+            btn.prop('disabled', true).text('儲存中...');
+
+            $.ajax({
+                url: '/api/settings',
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                success: function(res) {
+                    if(res.status === 'success') {
+                        alert('設定已儲存！請手動重啟程式以套用模式變更。');
+                        window.location.reload();
+                    } else {
+                        alert('儲存失敗: ' + res.message);
+                    }
+                },
+                complete: function() {
+                    btn.prop('disabled', false).text('儲存設定');
+                }
+            });
+        }
+
+        function resetToDefaults() {
+            if(confirm('確定要將所有設定還原為預設值嗎？\n(包含密碼將變回 admin，全螢幕模式將關閉)')) {
+                $.post('/api/settings/reset', function(res) {
+                    if(res.status === 'success') {
+                        alert('已成功還原預設值！請手動重啟程式。');
+                        window.location.href = '/admin';
+                    } else {
+                        alert('還原失敗: ' + res.message);
+                    }
+                });
+            }
+        }
+    </script>
+    <script src="/static/heartbeat.js"></script>
+</body>
+</html>

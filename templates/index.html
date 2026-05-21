@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>北投國小 - 館藏查詢系統</title>
+    <!-- Bootstrap CSS -->
+    <link href="/static/bootstrap.min.css" rel="stylesheet">
+    <!-- DataTables CSS -->
+    <link href="/static/dataTables.bootstrap5.min.css" rel="stylesheet">
+    <link href="/static/responsive.bootstrap5.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; font-family: 'Microsoft JhengHei', sans-serif; }
+        .hero-section {
+            background: linear-gradient(135deg, #0d6efd 0%, #0dcaf0 100%);
+            color: white;
+            padding: 3rem 0;
+            margin-bottom: 1.5rem;
+            border-radius: 0 0 30px 30px;
+            box-shadow: 0 10px 30px rgba(13, 110, 253, 0.2);
+            transition: all 0.4s ease;
+        }
+        .search-box {
+            max-width: 700px;
+            margin: 0 auto;
+        }
+        .search-input {
+            border-radius: 50px 0 0 50px !important;
+            padding: 15px 30px;
+            border: none;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        .search-btn {
+            border-radius: 0 50px 50px 0 !important;
+            padding: 15px 35px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        /* Announcements Section */
+        .announcement-card {
+            border: none;
+            border-radius: 20px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.05);
+            margin-bottom: 1.5rem;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+        .announcement-header {
+            cursor: pointer;
+            user-select: none;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        /* Exhibition Section */
+        .exhibition-title {
+            color: #003d79;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+        }
+        .exhibition-title i { margin-right: 10px; font-size: 1.5rem; }
+        
+        .exhibition-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 1.5rem;
+            overflow-x: auto;
+            padding-bottom: 5px;
+        }
+        .ex_tab {
+            padding: 6px 18px;
+            background: #e2e8f0;
+            border-radius: 20px;
+            cursor: pointer;
+            white-space: nowrap;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+        }
+        .ex_tab.active {
+            background: #0d6efd;
+            color: white;
+            font-weight: bold;
+        }
+        
+        .bookshelf-container {
+            display: flex;
+            overflow-x: auto;
+            gap: 20px;
+            padding: 15px 5px;
+            scroll-behavior: smooth;
+            -webkit-overflow-scrolling: touch;
+            min-height: 320px;
+        }
+        .bookshelf-container::-webkit-scrollbar { height: 8px; }
+        .bookshelf-container::-webkit-scrollbar-thumb {
+            background: #cbd5e0;
+            border-radius: 10px;
+        }
+        
+        .book-item {
+            flex: 0 0 160px;
+            transition: transform 0.3s ease;
+            cursor: pointer;
+            text-decoration: none;
+            color: inherit;
+        }
+        .book-item:hover { transform: translateY(-10px); }
+        .book-cover-wrapper {
+            width: 160px;
+            height: 220px;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 8px 15px rgba(0,0,0,0.15);
+            background-color: #eee;
+            margin-bottom: 10px;
+            position: relative;
+        }
+        .book-cover {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .book-info {
+            font-size: 0.95rem;
+            font-weight: bold;
+            line-height: 1.3;
+            margin-bottom: 4px;
+            word-wrap: break-word;
+            display: block;
+        }
+        .book-author {
+            font-size: 0.85rem;
+            color: #718096;
+            word-wrap: break-word;
+            display: block;
+        }
+        
+        #results-container { display: none; }
+        .collapse-icon { transition: transform 0.3s ease; }
+        .collapsed .collapse-icon { transform: rotate(-90deg); }
+    </style>
+</head>
+<body>
+
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm sticky-top">
+        <div class="container">
+            <a class="navbar-brand fw-bold text-primary" href="/" onclick="resetSearch(event)">📚 館藏查詢系統</a>
+            <div class="d-flex align-items-center">
+                <ul class="navbar-nav flex-row me-3">
+                    <li class="nav-item me-3">
+                        <a class="nav-link p-0" href="#" onclick="resetSearch(event)">回查詢首頁</a>
+                    </li>
+                    {% if manual_url %}
+                    <li class="nav-item">
+                        <a class="nav-link p-0" href="{{ manual_url }}" target="_blank">使用說明</a>
+                    </li>
+                    {% endif %}
+                </ul>
+                <a class="btn btn-sm btn-outline-secondary" href="/admin">管理者登入</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Search Section -->
+    <div id="search-section" class="hero-section text-center">
+        <div class="container">
+            <h1 class="display-5 fw-bold mb-3">尋找您想閱讀的書籍</h1>
+            <p class="lead mb-4">輸入關鍵字，立即探索圖書館的豐富館藏</p>
+            <div class="search-box input-group input-group-lg">
+                <input type="text" id="keyword" class="form-control search-input" placeholder="請輸入書名、作者或關鍵字..." onkeypress="handleKeyPress(event)">
+                <button class="btn btn-warning search-btn fw-bold text-dark" type="button" onclick="performSearch()">
+                    <span id="search-spinner" class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+                    開始搜尋
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- Announcements Section (Collapsible) -->
+        <div id="announcements-section" class="row justify-content-center">
+            <div class="col-md-10">
+                <div class="card announcement-card">
+                    <div class="card-header bg-white announcement-header p-3" onclick="toggleAnnouncements()">
+                        <h5 class="mb-0 fw-bold text-primary"><i class="bi bi-megaphone-fill me-2"></i> 最新公告</h5>
+                        <div class="d-flex align-items-center">
+                            <span id="announcement-status" class="text-muted small me-2 d-none">已收合</span>
+                            <span class="collapse-icon">▼</span>
+                        </div>
+                    </div>
+                    <div id="announcement-body" class="card-body">
+                        <div id="announcements-list" class="list-group list-group-flush">
+                            <div class="text-center text-muted py-3">
+                                <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                                <span class="ms-2">載入公告中...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Exhibition Section -->
+        <div id="exhibition-section" class="row justify-content-center mb-5">
+            <div class="col-md-10">
+                <h4 class="exhibition-title"><i class="bi bi-stars"></i> 主題書展展示</h4>
+                <div id="category-tabs" class="exhibition-tabs">
+                    <!-- Tabs will be injected here -->
+                </div>
+                <div id="exhibition-bookshelf" class="bookshelf-container">
+                    <!-- Books will be injected here -->
+                    <div class="text-center w-100 text-muted py-5">
+                        <div class="spinner-border text-primary" role="status"></div>
+                        <p class="mt-2">正在佈置書展...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div id="results-container" class="mb-5">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h3 class="fw-bold mb-0">搜尋結果</h3>
+                <button class="btn btn-outline-primary" onclick="resetSearch(event)">
+                    <i class="bi bi-arrow-left"></i> 回上一頁 / 重新搜尋
+                </button>
+            </div>
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-body p-4">
+                    <table id="results-table" class="table table-hover w-100">
+                        <thead>
+                            <tr>
+                                <th>登錄號</th>
+                                <th>書名</th>
+                                <th>作者</th>
+                                <th>索書號</th>
+                                <th>冊次號</th>
+                                <th>館藏地</th>
+                                <th>流通狀態</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.2/font/bootstrap-icons.css">
+    <script src="/static/jquery.min.js"></script>
+    <script src="/static/bootstrap.bundle.min.js"></script>
+    <script src="/static/jquery.dataTables.min.js"></script>
+    <script src="/static/dataTables.bootstrap5.min.js"></script>
+    <script src="/static/dataTables.responsive.min.js"></script>
+    <script src="/static/kiosk_manager.js"></script>
+    
+    <script>
+        window.kioskEnabled = {{ 'true' if kiosk_mode else 'false' }};
+        let dataTable;
+        let exhibitionData = {};
+
+        $(document).ready(function() {
+            $.ajaxSetup({ cache: false });
+            loadAnnouncements();
+            loadExhibitions();
+            
+            dataTable = $('#results-table').DataTable({
+                responsive: true,
+                language: { url: '//cdn.datatables.net/plug-ins/1.13.7/i18n/zh-HANT.json' },
+                lengthMenu: [[10, 25, 50, -1], [10, 25, 50, "全部"]],
+                pageLength: 10,
+                autoWidth: false,
+                columns: [
+                    { data: "itemNo", render: d => `<span class="fw-bold text-secondary">${d || '-'}</span>` },
+                    { data: "title", render: (d, t, r) => `<div class="fw-bold text-primary">${d}</div><small class="text-muted">${r.publisher} (${r.publish_year})</small>` },
+                    { data: "author" },
+                    { data: "callNumber" },
+                    { data: "volumeNo", render: d => d || '-' },
+                    { data: "itemUnit" },
+                    { data: "status", render: d => {
+                        let cls = d.includes("在館") ? "bg-success" : (d.includes("未知") ? "bg-secondary" : "bg-warning text-dark");
+                        return `<span class="badge ${cls} px-2 py-1">${d}</span>`;
+                    }}
+                ]
+            });
+        });
+
+        function toggleAnnouncements() {
+            const body = $('#announcement-body');
+            const header = $('.announcement-header');
+            const status = $('#announcement-status');
+            
+            body.slideToggle(300, function() {
+                if (body.is(':visible')) {
+                    header.removeClass('collapsed');
+                    status.addClass('d-none');
+                } else {
+                    header.addClass('collapsed');
+                    status.removeClass('d-none');
+                }
+            });
+        }
+
+        function loadAnnouncements() {
+            $.get('/api/announcements', function(res) {
+                const list = $('#announcements-list').empty();
+                if (res.status === 'success' && res.data.length > 0) {
+                    res.data.forEach(item => {
+                        const date = item['建立時間'].split(' ')[0];
+                        const pin = (item['置頂'] === 'TRUE') ? '<span class="badge bg-danger me-2">📌 置頂</span>' : '';
+                        const attachment = item['附件網址'] ? `<div class="mt-2"><a href="${item['附件網址']}" target="_blank" class="btn btn-sm btn-outline-info rounded-pill"><i class="bi bi-paperclip"></i> 下載附件</a></div>` : '';
+                        list.append(`
+                            <div class="list-group-item px-0 py-3 border-bottom">
+                                <div class="d-flex w-100 justify-content-between">
+                                    <h6 class="mb-1 fw-bold">${pin}${item['標題']}</h6>
+                                    <small class="text-muted">${date}</small>
+                                </div>
+                                <p class="mb-1 text-secondary small" style="white-space: pre-wrap;">${item['內容']}</p>
+                                ${attachment}
+                            </div>
+                        `);
+                    });
+                } else {
+                    list.append('<div class="text-center text-muted py-3">目前沒有最新公告</div>');
+                }
+            });
+        }
+
+        function loadExhibitions() {
+            $.get('/api/exhibitions', function(res) {
+                if (res.status === 'success') {
+                    exhibitionData = res.data;
+                    const cats = Object.keys(exhibitionData);
+                    const tabs = $('#category-tabs').empty();
+                    
+                    if (cats.length > 0) {
+                        cats.forEach((cat, index) => {
+                            const tab = $('<div class="ex_tab"></div>').text(cat);
+                            if(index === 0) tab.addClass('active');
+                            
+                            tab.on('click', function() {
+                                switchExCategory(cat, $(this));
+                            });
+                            
+                            tabs.append(tab);
+                        });
+                        switchExCategory(cats[0], $('.ex_tab').first());
+                    } else {
+                        $('#exhibition-bookshelf').html('<div class="text-center w-100 text-muted py-4">目前暫無展出書籍</div>');
+                    }
+                }
+            });
+        }
+
+        function switchExCategory(cat, $tabElement) {
+            $('.ex_tab').removeClass('active');
+            if ($tabElement) {
+                $tabElement.addClass('active');
+            } else {
+                // Fallback for initial load
+                $(`.ex_tab`).filter(function() { return $(this).text() === cat; }).addClass('active');
+            }
+            
+            const shelf = $('#exhibition-bookshelf').empty();
+            const books = exhibitionData[cat] || [];
+            
+            books.forEach(book => {
+                const bookItem = $(`
+                    <div class="book-item">
+                        <div class="book-cover-wrapper">
+                            <img src="${book.cover_url}" class="book-cover" onerror="this.onerror=null; this.src='/static/no_cover.png'">
+                        </div>
+                        <div class="book-info"></div>
+                        <div class="book-author"></div>
+                    </div>
+                `);
+                bookItem.find('.book-info').text(book.title);
+                bookItem.find('.book-author').text(book.author || '未知作者');
+                bookItem.on('click', () => searchForBook(book.title));
+                shelf.append(bookItem);
+            });
+        }
+
+        function searchForBook(title) {
+            $('#keyword').val(title);
+            performSearch();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function performSearch() {
+            const keyword = $('#keyword').val().trim();
+            if (!keyword) return;
+            $('#search-spinner').removeClass('d-none');
+            $('.search-btn').prop('disabled', true);
+            
+            $.get(`/api/search?keyword=${encodeURIComponent(keyword)}`, function(res) {
+                $('#search-spinner').addClass('d-none');
+                $('.search-btn').prop('disabled', false);
+                if (res.status === 'success') {
+                    $('#announcements-section, #exhibition-section').slideUp();
+                    $('#search-section').addClass('py-4').removeClass('py-5');
+                    dataTable.clear().rows.add(res.data).draw();
+                    $('#results-container').fadeIn();
+                }
+            });
+        }
+
+        function resetSearch(e) {
+            if(e) e.preventDefault();
+            $('#keyword').val('');
+            $('#results-container').hide();
+            $('#announcements-section, #exhibition-section').slideDown();
+            $('#search-section').removeClass('py-4').addClass('py-5');
+        }
+
+        function handleKeyPress(e) { if (e.key === 'Enter') performSearch(); }
+    </script>
+    <script src="/static/heartbeat.js"></script>
+</body>
+</html>
